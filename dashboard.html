@@ -8,7 +8,26 @@
 </head>
 <body class="dash-body">
 
-<div class="dash">
+<!-- ============ شاشة القفل ============ -->
+<div class="lock" id="lock-screen">
+  <div class="lock__card">
+    <span class="brand__mark lock__mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="4.6" y="10.4" width="14.8" height="10.4" rx="3"/><path d="M8.2 10.4V7.6a3.8 3.8 0 0 1 7.6 0v2.8"/>
+      </svg>
+    </span>
+    <h2>لوحة تحكم <span data-bind="storeName">تِك زون</span></h2>
+    <p class="lock__lead">ادخل كود الدخول عشان تشوف الطلبات والمنتجات.</p>
+    <form id="lock-form" autocomplete="off">
+      <input id="lock-code" type="password" inputmode="numeric" placeholder="كود الدخول" aria-label="كود الدخول" maxlength="24">
+      <button type="submit" class="btn btn--primary btn--block btn--lg">فتح اللوحة</button>
+      <p class="lock__error" id="lock-error" role="alert"></p>
+    </form>
+    <a href="index.html" class="lock__back">رجوع للمتجر</a>
+  </div>
+</div>
+
+<div class="dash" id="dash-app" hidden>
   <!-- ============ القائمة الجانبية ============ -->
   <aside class="sidebar">
     <div class="sidebar__brand">
@@ -44,6 +63,10 @@
     </nav>
 
     <div class="sidebar__foot">
+      <button class="sidebar__store" id="lock-btn" type="button">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.6" y="10.4" width="14.8" height="10.4" rx="3"/><path d="M8.2 10.4V7.6a3.8 3.8 0 0 1 7.6 0v2.8"/></svg>
+        قفل اللوحة
+      </button>
       <a class="sidebar__store" href="index.html">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 10.4L12 3.4l8.4 7v9.2a1.4 1.4 0 0 1-1.4 1.4H5a1.4 1.4 0 0 1-1.4-1.4z"/><path d="M9.4 20.4v-6h5.2v6"/></svg>
         رجوع للمتجر
@@ -60,6 +83,10 @@
         <p id="page-sub">ملخص أداء المتجر والطلبات الجديدة</p>
       </div>
       <div class="dash-top__actions">
+        <button class="btn btn--ghost btn--sm" id="backup-btn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6v11.2"/><path d="M7.4 10.6L12 15.2l4.6-4.6"/><path d="M4 19.6h16"/></svg>
+          نسخة احتياطية JSON
+        </button>
         <button class="btn btn--ghost btn--sm" id="export-btn">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6v11.2"/><path d="M7.4 10.6L12 15.2l4.6-4.6"/><path d="M4 19.6h16"/></svg>
           تصدير الطلبات CSV
@@ -183,18 +210,47 @@
               <div class="field"><label for="s-storeName">اسم المتجر</label><input id="s-storeName" name="storeName"></div>
               <div class="field"><label for="s-tagline">الوصف المختصر</label><input id="s-tagline" name="tagline"></div>
               <div class="field"><label for="s-currency">العملة</label><input id="s-currency" name="currency"></div>
-              <div class="field"><label for="s-phone">رقم التواصل</label><input id="s-phone" name="phone"></div>
-              <div class="field"><label for="s-email">الإيميل</label><input id="s-email" name="email"></div>
+              <div class="field" data-field="phone"><label for="s-phone">رقم التواصل</label><input id="s-phone" name="phone" inputmode="tel" dir="ltr">
+                <span class="field__error">اكتب رقم صحيح — مثال: <bdi dir="ltr">0100 123 4567</bdi></span></div>
+              <div class="field" data-field="email"><label for="s-email">الإيميل</label><input id="s-email" name="email" dir="ltr">
+                <span class="field__error">اكتب إيميل صحيح — مثال: <bdi dir="ltr">name@store.com</bdi></span></div>
               <div class="field"><label for="s-hours">مواعيد العمل</label><input id="s-hours" name="hours"></div>
               <div class="field"><label for="s-shipping">مصاريف الشحن (ج.م)</label><input id="s-shipping" name="shipping" type="number" min="0" step="1"></div>
               <div class="field"><label for="s-freeShippingOver">شحن مجاني فوق (0 = متوقف)</label><input id="s-freeShippingOver" name="freeShippingOver" type="number" min="0" step="50"></div>
               <div class="field field--full"><label for="s-address">العنوان</label><input id="s-address" name="address"></div>
+              <div class="field field--full" data-field="adminCode">
+                <label for="s-adminCode">كود دخول لوحة التحكم</label>
+                <input id="s-adminCode" name="adminCode" maxlength="24">
+                <span class="field__hint">ده الكود اللي بيتطلب لما حد يفتح لوحة التحكم. الكود الافتراضي <b>1234</b> — <b>غيّره قبل ما تنشر الموقع</b>.</span>
+                <span class="field__error">الكود لازم يكون 4 حروف أو أرقام على الأقل</span>
+              </div>
             </div>
             <div class="settings-actions">
               <button type="submit" class="btn btn--primary">حفظ الإعدادات</button>
               <span class="muted" style="font-size:12.5px;align-self:center">التعديل بيظهر في المتجر فورًا بعد الحفظ.</span>
             </div>
           </form>
+        </div>
+
+        <div class="panel" style="margin-top:18px">
+          <div class="panel__head">
+            <div>
+              <h3>النسخ الاحتياطي والاسترجاع</h3>
+              <span class="muted">انقل المنتجات والإعدادات بين الأجهزة</span>
+            </div>
+          </div>
+          <div style="padding:20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+            <button class="btn btn--primary btn--sm" id="backup-json-btn">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6v11.2"/><path d="M7.4 10.6L12 15.2l4.6-4.6"/><path d="M4 19.6h16"/></svg>
+              تنزيل نسخة JSON
+            </button>
+            <label class="btn btn--ghost btn--sm" for="restore-file" style="margin:0;cursor:pointer">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.2V4"/><path d="M7.4 8.6L12 4l4.6 4.6"/><path d="M4 19.6h16"/></svg>
+              استرجاع من ملف
+            </label>
+            <input type="file" id="restore-file" accept="application/json,.json" hidden>
+            <span class="muted" style="font-size:12.4px">الملف بيحتوي المنتجات والإعدادات والطلبات. الاسترجاع بيستبدل البيانات الحالية.</span>
+          </div>
         </div>
 
         <div class="danger-zone">
