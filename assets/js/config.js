@@ -14,7 +14,4 @@ window.STORE_CONFIG = {
 
   // اسم الـ bucket اللي صور المنتجات بتترفع فيه
   bucket: "product-images",
-
-  // عنوان الرجوع بعد لينك الدخول (لازم يكون مضاف في Supabase → Auth → URL Configuration)
-  dashboardUrl: "https://202603112-hue.github.io/techzone-store/dashboard.html",
 };
