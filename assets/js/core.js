@@ -49,6 +49,100 @@ const LS = (function () {
   };
 })();
 
+/* ---------------- الاتصال بالباك إند ---------------- */
+/* البيانات الحقيقية بتيجي من Supabase، ولو الشبكة وقعت أو المشروع
+   مش متاح بنرجع للبيانات المحلية في data.js عشان الصفحة تفضل شغالة. */
+const LIVE = { products: null, categories: null, settings: null, online: false };
+let __sb = null;
+
+function supabaseClient() {
+  if (__sb) return __sb;
+  const cfg = window.STORE_CONFIG;
+  if (!cfg || !cfg.supabaseUrl || !window.supabase) return null;
+  __sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      storageKey: "tz-auth",
+    },
+  });
+  return __sb;
+}
+
+/* ---------------- تحويل صفوف الداتابيز لشكل الواجهة ---------------- */
+function mapProductRow(r) {
+  const colors = Array.isArray(r.colors) && r.colors.length >= 2 ? r.colors : ["#7c3aed", "#0e7490"];
+  return {
+    id: r.id,
+    name: r.name,
+    category: r.category_id,
+    price: Number(r.price) || 0,
+    oldPrice: Number(r.old_price) || 0,
+    stock: Number(r.stock) || 0,
+    rating: Number(r.rating) || 0,
+    sold: Number(r.sold) || 0,
+    icon: r.icon || "box",
+    colors: colors,
+    desc: r.description || "",
+    features: Array.isArray(r.features) ? r.features : [],
+    image: r.image_url || "",
+    active: r.is_active !== false,
+    sortOrder: Number(r.sort_order) || 0,
+  };
+}
+
+function mapSettingsRow(r) {
+  if (!r) return null;
+  return {
+    storeName: r.store_name || "",
+    tagline: r.tagline || "",
+    currency: r.currency || "ج.م",
+    shipping: Number(r.shipping_fee) || 0,
+    freeShippingOver: Number(r.free_shipping_threshold) || 0,
+    phone: r.phone || "",
+    email: r.email || "",
+    address: r.address || "",
+    hours: r.hours || "",
+    governorateShipping: r.governorate_shipping || {},
+  };
+}
+
+function mapOrderRow(r, items, events) {
+  return {
+    id: r.id,
+    number: r.order_number,
+    createdAt: r.created_at ? new Date(r.created_at).getTime() : Date.now(),
+    customer: {
+      name: r.customer_name || "",
+      phone: r.customer_phone || "",
+      gov: r.governorate || "",
+      address: r.address || "",
+      notes: r.notes || "",
+    },
+    items: (items || []).map(function (i) {
+      const unit = i.unit_price != null ? i.unit_price : i.price;
+      return {
+        productId: i.product_id,
+        name: i.name,
+        price: Number(unit) || 0,
+        qty: Number(i.qty) || 0,
+        lineTotal: Number(i.line_total) || 0,
+        image: i.image_url || "",
+      };
+    }),
+    subtotal: Number(r.subtotal) || 0,
+    shipping: Number(r.shipping) || 0,
+    discount: Number(r.discount) || 0,
+    total: Number(r.total) || 0,
+    payment: r.payment_method || "cod",
+    status: r.status || "new",
+    history: (events || []).map(function (e) {
+      return { status: e.status, at: new Date(e.created_at).getTime(), note: e.note || "" };
+    }),
+  };
+}
+
 /* ---------------- الثوابت ---------------- */
 const STATUSES = {
   new:       { label: "جديد",        color: "#2563eb", bg: "#e8efff" },
@@ -76,12 +170,14 @@ const GOVERNORATES = [
 /* ---------------- قاعدة البيانات ---------------- */
 const DB = {
   settings() {
-    return Object.assign({}, STORE_DATA.settings, LS.get(KEYS.settings, {}));
+    const base = Object.assign({}, STORE_DATA.settings, LS.get(KEYS.settings, {}));
+    return LIVE.settings ? Object.assign(base, LIVE.settings) : base;
   },
   saveSettings(patch) {
     LS.set(KEYS.settings, Object.assign(this.settings(), patch));
   },
   products() {
+    if (LIVE.products && LIVE.products.length) return LIVE.products;
     const stored = LS.get(KEYS.products, null);
     if (Array.isArray(stored) && stored.length) return stored;
     const seeded = STORE_DATA.products.map((p) => Object.assign({}, p));
@@ -121,6 +217,14 @@ const DB = {
     this.orders();
   },
 };
+
+/* ---------------- الأقسام ---------------- */
+function categoriesList() {
+  if (LIVE.categories && LIVE.categories.length) {
+    return [{ id: "all", name: "كل المنتجات" }].concat(LIVE.categories);
+  }
+  return STORE_DATA.categories;
+}
 
 /* ---------------- الطلبات التجريبية ---------------- */
 function buildSeedOrders() {
