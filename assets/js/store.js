@@ -8,6 +8,57 @@ const state = {
   sort: "featured",
 };
 
+/* ---------------- تحميل بيانات المتجر من الباك إند ---------------- */
+/* لو الشبكة وقعت أو المشروع مش متاح، الصفحة بتكمل بالبيانات المحلية
+   من data.js من غير أي رسالة مرعبة للعميل. */
+async function loadStore() {
+  const client = supabaseClient();
+  if (!client) return false;
+  try {
+    const [catsRes, prodsRes, setRes] = await Promise.all([
+      client.from("categories").select("*").order("sort_order", { ascending: true }),
+      client.from("products").select("*").eq("is_active", true).order("sort_order", { ascending: true }),
+      client.from("store_settings").select("*").eq("id", 1).maybeSingle(),
+    ]);
+    if (prodsRes.error) throw prodsRes.error;
+    if (!Array.isArray(prodsRes.data) || !prodsRes.data.length) return false;
+
+    LIVE.products = prodsRes.data.map(mapProductRow);
+    LIVE.categories = (catsRes.data || []).map(function (c) {
+      return { id: c.id, name: c.name };
+    });
+    LIVE.settings = mapSettingsRow(setRes.data);
+    LIVE.online = true;
+    return true;
+  } catch (e) {
+    LIVE.online = false;
+    return false;
+  }
+}
+
+function refreshStorefront() {
+  bindSettings();
+  renderCategories();
+  renderProducts();
+  renderCart();
+  renderCartBadge();
+}
+
+/* رسالة عربية مفهومة لأخطاء إنشاء الطلب */
+function friendlyOrderError(raw) {
+  const msg = String(raw || "");
+  if (!msg) return "مش عارفين نكمّل الطلب دلوقتي — جرّب تاني بعد شوية.";
+  if (msg.indexOf("السلة فاضية") !== -1) return "السلة فاضية — اختار منتج الأول.";
+  if (msg.indexOf("اسم العميل") !== -1) return "اكتب الاسم بالكامل.";
+  if (msg.indexOf("رقم الموبايل") !== -1) return "رقم الموبايل مش صحيح — اكتب رقم مصري من 11 رقم.";
+  if (msg.indexOf("منتج غير معروف") !== -1) return "في منتج في سلتك مبقى متاح — حدّث السلة وجرّب تاني.";
+  if (msg.indexOf("مخزون") !== -1 || msg.indexOf("متاح") !== -1) return "الكمية المطلوبة مش متاحة حاليًا — عدّل السلة وجرّب تاني.";
+  if (msg.toLowerCase().indexOf("failed to fetch") !== -1 || msg.toLowerCase().indexOf("network") !== -1) {
+    return "النت فصل عندنا — جرّب تاني بعد لحظة.";
+  }
+  return msg;
+}
+
 /* ---------------- أدوات النوافذ ---------------- */
 function openModal(id) {
   const m = document.getElementById(id);
@@ -71,7 +122,7 @@ function bindSettings() {
 function renderCategories() {
   const host = document.getElementById("category-chips");
   const products = DB.products();
-  host.innerHTML = STORE_DATA.categories
+  host.innerHTML = categoriesList()
     .map((c) => {
       const count =
         c.id === "all" ? products.length : products.filter((p) => p.category === c.id).length;
@@ -446,6 +497,27 @@ function validPhone(raw) {
   return /^01[0125][0-9]{8}$/.test(v) ? v : null;
 }
 
+function clearCheckoutError() {
+  const box = document.getElementById("checkout-error");
+  if (box) box.remove();
+}
+
+function showCheckoutError(message) {
+  const form = document.getElementById("checkout-form");
+  if (!form) {
+    toast(message, "bad");
+    return;
+  }
+  clearCheckoutError();
+  const box = document.createElement("div");
+  box.id = "checkout-error";
+  box.className = "checkout-error";
+  box.innerHTML = icon("info", 17) + "<span>" + escapeHtml(message) + "</span>";
+  form.insertBefore(box, form.firstChild);
+  box.scrollIntoView({ behavior: "smooth", block: "center" });
+  toast(message, "bad");
+}
+
 function wireCheckout() {
   const form = document.getElementById("checkout-form");
   qsa(".pay-option input", form).forEach((input) => {
@@ -455,7 +527,7 @@ function wireCheckout() {
     });
   });
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = form.name.value.trim();
     const phoneRaw = form.phone.value.trim();
@@ -479,23 +551,57 @@ function wireCheckout() {
     }
 
     const totals = cartTotals();
-    const order = createOrder({
-      customer: { name: name, phone: phone, gov: gov, address: address, notes: notes },
-      payment: payment,
-      items: totals.lines.map((l) => ({
-        productId: l.product.id,
-        name: l.product.name,
-        price: l.product.price,
-        qty: l.qty,
-      })),
-    });
 
-    DB.saveCart([]);
-    renderCart();
-    renderCartBadge();
-    renderProducts();
-    closeModal("checkout-modal");
-    showSuccess(order);
+    // تأكيد إن الكمية المطلوبة موجودة فعلًا (السيرفر مش بيتحقق من المخزون)
+    const overStock = totals.lines.filter((l) => l.qty > Number(l.product.stock || 0));
+    if (overStock.length) {
+      showCheckoutError("الكمية المطلوبة من «" + overStock[0].product.name + "» أكبر من المتاح — عدّل السلة.");
+      return;
+    }
+
+    const client = supabaseClient();
+    if (!client) {
+      showCheckoutError("مش قادر أوصل للسيرفر دلوقتي — اتأكد من النت وجرّب تاني. سلة حضرتك زي ما هي.");
+      return;
+    }
+
+    const btn = form.querySelector("button[type=submit]");
+    const btnHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = "بيتم إرسال الطلب...";
+    clearCheckoutError();
+
+    try {
+      const { data, error } = await client.rpc("place_order", {
+        payload: {
+          customer_name: name,
+          customer_phone: phone,
+          governorate: gov,
+          address: address,
+          notes: notes,
+          payment_method: payment,
+          items: totals.lines.map((l) => ({ product_id: l.product.id, qty: l.qty })),
+        },
+      });
+      if (error) throw new Error(error.message || "");
+
+      DB.saveCart([]);
+      renderCart();
+      renderCartBadge();
+      renderProducts();
+      closeModal("checkout-modal");
+      showSuccess({
+        number: data.order_number,
+        total: Number(data.total) || totals.total,
+        phone: phone,
+        payment: payment,
+      });
+    } catch (err) {
+      showCheckoutError(friendlyOrderError(err && err.message));
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = btnHtml;
+    }
   });
 }
 
@@ -503,7 +609,7 @@ function showSuccess(order) {
   document.getElementById("success-content").innerHTML =
     '<div class="success__ico">' + icon("check", 38) + "</div>" +
     "<h3>تم استلام طلبك بنجاح</h3>" +
-    "<p>شكرًا ليك! هنكلمك على " + escapeHtml(order.customer.phone) + " لتأكيد الطلب قبل الشحن.</p>" +
+    "<p>شكرًا ليك! هنكلمك على " + escapeHtml(order.phone) + " لتأكيد الطلب قبل الشحن.</p>" +
     '<div class="order-no">' + icon("box", 18) + " رقم الطلب: " + escapeHtml(order.number) + "</div>" +
     '<p style="font-size:13px">الإجمالي: <strong>' + money(order.total) + "</strong></p>" +
     '<p style="font-size:12.5px;color:var(--muted)">طريقة الدفع: ' +
@@ -603,9 +709,8 @@ function wireEvents() {
 }
 
 /* ---------------- التشغيل ---------------- */
-document.addEventListener("DOMContentLoaded", () => {
-  DB.products();
-  DB.orders();
+document.addEventListener("DOMContentLoaded", async () => {
+  // أول رسم بالبيانات المحلية (سريع ومفيش شاشة فاضية)
   bindSettings();
   renderCategories();
   renderProducts();
@@ -613,7 +718,7 @@ document.addEventListener("DOMContentLoaded", () => {
   renderCartBadge();
   wireEvents();
 
-  if (!LS.available) {
-    toast("المتصفح مانع التخزين المحلي — الطلبات مش هتتحفظ بعد إغلاق الصفحة", "bad");
-  }
+  // بعدها بنجيب المنتجات والإعدادات الحقيقية من الباك إند
+  const ok = await loadStore();
+  if (ok) refreshStorefront();
 });
