@@ -119,11 +119,10 @@ function productCard(p) {
   const out = Number(p.stock) <= 0;
   return (
     '<article class="pcard" data-id="' + p.id + '">' +
-      '<div class="pcard__media" data-open="' + p.id + '" style="background:linear-gradient(135deg,' +
-        (p.colors ? p.colors[0] : "#7c3aed") + "," + (p.colors ? p.colors[1] : "#0e7490") + ')">' +
+      '<div class="pcard__media" data-open="' + p.id + '" style="background:' + gradientOf(p) + '">' +
         (discount ? '<span class="badge">خصم ' + discount + "%</span>" : "") +
         (out ? '<span class="badge badge--stock">نفدت الكمية</span>' : "") +
-        icon(p.icon || "box", 74) +
+        mediaInner(p, 74) +
       "</div>" +
       '<div class="pcard__body">' +
         '<span class="pcard__cat">' + escapeHtml(categoryName(p.category)) + "</span>" +
@@ -214,10 +213,8 @@ function renderCart() {
       .map(
         (l) =>
           '<div class="cart-line">' +
-            '<div class="cart-line__img" style="background:linear-gradient(135deg,' +
-              (l.product.colors ? l.product.colors[0] : "#7c3aed") + "," +
-              (l.product.colors ? l.product.colors[1] : "#0e7490") + ')">' +
-              icon(l.product.icon || "box", 30) +
+            '<div class="cart-line__img" style="background:' + gradientOf(l.product) + '">' +
+              mediaInner(l.product, 30) +
             "</div>" +
             '<div><div class="cart-line__name">' + escapeHtml(l.product.name) + "</div>" +
               '<div class="cart-line__price">' + money(l.product.price) + " للقطعة" +
@@ -305,9 +302,8 @@ function openProduct(id) {
   const out = Number(p.stock) <= 0;
   document.getElementById("product-modal-content").innerHTML =
     '<div class="pd">' +
-      '<div class="pd__media" style="background:linear-gradient(150deg,' +
-        (p.colors ? p.colors[0] : "#7c3aed") + "," + (p.colors ? p.colors[1] : "#0e7490") + ')">' +
-        icon(p.icon || "box", 140) +
+      '<div class="pd__media" style="background:' + gradientOf(p) + '">' +
+        mediaInner(p, 140) +
       "</div>" +
       '<div class="pd__body">' +
         '<span class="pcard__cat">' + escapeHtml(categoryName(p.category)) + "</span>" +
@@ -409,9 +405,8 @@ function renderCheckout() {
           .map(
             (l) =>
               '<div class="mini-line">' +
-                '<div class="mini-line__img" style="background:linear-gradient(135deg,' +
-                  (l.product.colors ? l.product.colors[0] : "#7c3aed") + "," +
-                  (l.product.colors ? l.product.colors[1] : "#0e7490") + ')">' + icon(l.product.icon || "box", 20) + "</div>" +
+                '<div class="mini-line__img" style="background:' + gradientOf(l.product) + '">' +
+                  mediaInner(l.product, 20) + "</div>" +
                 '<div class="mini-line__name">' + escapeHtml(l.product.name) +
                   '<div class="mini-line__qty">الكمية: ' + l.qty + "</div></div>" +
                 "<strong>" + money(l.lineTotal) + "</strong>" +
