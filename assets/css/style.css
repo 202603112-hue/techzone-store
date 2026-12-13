@@ -1192,6 +1192,132 @@ table.data tbody tr:last-child td { border-bottom: 0; }
 .danger-zone p { font-size: 12.8px; color: var(--muted); }
 
 /* ============================================================
+   صور المنتجات
+   ============================================================ */
+.media-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pcard__media img.media-img { z-index: 1; transition: transform 0.3s ease; }
+.pcard:hover .pcard__media img.media-img { transform: scale(1.05); }
+.pd__media { position: relative; overflow: hidden; }
+.cart-line__img, .mini-line__img, .od-item__img, .thumb { position: relative; overflow: hidden; }
+
+/* اختيار صورة المنتج في لوحة التحكم */
+.img-pick {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 14px;
+  align-items: start;
+  border: 1px dashed #d8deea;
+  border-radius: 14px;
+  padding: 12px;
+  background: var(--surface-2);
+}
+.img-pick__preview {
+  width: 120px;
+  height: 96px;
+  border-radius: 12px;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  border: 1px solid var(--line);
+  flex: none;
+}
+.img-pick__side { display: grid; gap: 8px; }
+.img-pick__row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.img-pick__row input[type="text"] {
+  flex: 1;
+  min-width: 150px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: #fff;
+  font-size: 13px;
+}
+.img-pick__row input[type="text"]:focus { outline: none; border-color: #c4b5fd; box-shadow: 0 0 0 3px #f3efff; }
+.img-pick__row label.btn { margin: 0; cursor: pointer; }
+.img-pick__hint { font-size: 11.8px; color: var(--muted); }
+
+@media (max-width: 620px) {
+  .img-pick { grid-template-columns: 1fr; }
+  .img-pick__preview { width: 100%; height: 130px; }
+}
+
+/* ============================================================
+   شاشة قفل لوحة التحكم
+   ============================================================ */
+.lock {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(700px 420px at 82% -5%, #ede9fe 0%, transparent 62%),
+    radial-gradient(620px 400px at 8% 105%, #dff7fb 0%, transparent 62%),
+    #f2f5fa;
+}
+.lock__card {
+  width: min(400px, 100%);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: var(--shadow-lg);
+  padding: 34px 30px 24px;
+  text-align: center;
+}
+.lock__mark {
+  width: 56px;
+  height: 56px;
+  border-radius: 17px;
+  margin: 0 auto 16px;
+  display: grid;
+  place-items: center;
+}
+.lock__card h2 { font-size: 20px; }
+.lock__lead { color: var(--muted); font-size: 13.4px; margin: 6px 0 20px; }
+.lock__card input {
+  width: 100%;
+  text-align: center;
+  letter-spacing: 6px;
+  font-size: 20px;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #f8fafc;
+}
+.lock__card input:focus {
+  outline: none;
+  border-color: #c4b5fd;
+  background: #fff;
+  box-shadow: 0 0 0 4px #f3efff;
+}
+.lock__card .btn { margin-top: 12px; }
+.lock__error { color: var(--bad); font-size: 12.6px; min-height: 20px; margin-top: 8px; }
+.lock__back { display: inline-block; margin-top: 4px; font-size: 12.8px; color: var(--muted); }
+.lock__back:hover { color: var(--brand); }
+.dash[hidden] { display: none !important; }
+button.sidebar__store { width: 100%; text-align: start; cursor: pointer; font-family: inherit; }
+.field__hint { font-size: 11.6px; color: var(--muted); line-height: 1.8; }
+.field__hint b { color: var(--ink-2); }
+
+@keyframes lockShake {
+  10%, 90% { transform: translateX(-2px); }
+  30%, 70% { transform: translateX(4px); }
+  50% { transform: translateX(-4px); }
+}
+.lock__card.is-shake { animation: lockShake 0.4s ease; }
+
+/* ============================================================
    استجابة الشاشات الصغيرة
    ============================================================ */
 @media (max-width: 1080px) {
@@ -1239,4 +1365,4 @@ table.data tbody tr:last-child td { border-bottom: 0; }
   .hero__chip--b { display: none; }
   .success { padding: 34px 20px 26px; }
   .checkout__form { padding: 22px 20px; }
-    }
+}
