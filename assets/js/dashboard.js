@@ -1086,6 +1086,12 @@ function setView(view) {
   if (view === "settings") fillSettings();
 }
 
+/* عنوان الرجوع بعد لينك الدخول = نفس صفحة اللوحة الحالية */
+function authRedirectUrl() {
+  if (CFG.dashboardUrl) return CFG.dashboardUrl;
+  return location.href.split("#")[0];
+}
+
 function wireAuthStatic() {
   const loginForm = document.getElementById("login-form");
   loginForm.addEventListener("submit", async function (e) {
@@ -1100,7 +1106,7 @@ function wireAuthStatic() {
     try {
       const { error } = await sb.auth.signInWithOtp({
         email: email,
-        options: { emailRedirectTo: CFG.dashboardUrl, shouldCreateUser: false },
+        options: { emailRedirectTo: authRedirectUrl(), shouldCreateUser: false },
       });
       if (error) throw error;
       showAuthPanel("sent", { email: email });
@@ -1125,7 +1131,7 @@ function wireAuthStatic() {
     note.textContent = "بيتم الإرسال...";
     const { error } = await sb.auth.signInWithOtp({
       email: email,
-      options: { emailRedirectTo: CFG.dashboardUrl, shouldCreateUser: false },
+      options: { emailRedirectTo: authRedirectUrl(), shouldCreateUser: false },
     });
     note.textContent = error ? errText(error, "مش قادر أبعت تاني") : "اتبعت تاني — شوف إيميلك.";
   });
