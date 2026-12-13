@@ -89,7 +89,13 @@ const DB = {
     return seeded;
   },
   saveProducts(list) {
-    LS.set(KEYS.products, list);
+    if (!LS.available) { LS.set(KEYS.products, list); return { ok: true }; }
+    try {
+      localStorage.setItem(KEYS.products, JSON.stringify(list));
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e && e.name) || "Error" };
+    }
   },
   orders() {
     let list = LS.get(KEYS.orders, null);
@@ -187,6 +193,55 @@ function cartTotals(cart) {
     shipping: shipping,
     total: subtotal + shipping,
   };
+}
+
+/* ---------------- صور المنتجات ---------------- */
+function gradientOf(p) {
+  const c = (p && p.colors) || ["#7c3aed", "#0e7490"];
+  return "linear-gradient(135deg," + c[0] + "," + c[1] + ")";
+}
+
+/* بترجّع صورة المنتج لو موجودة، وإلا الأيقونة + التدرّج اللوني */
+function mediaInner(p, iconSize) {
+  if (p && p.image) {
+    return (
+      '<img class="media-img" src="' + escapeHtml(p.image) + '" alt="' +
+      escapeHtml(p.name || "") + '" loading="lazy" ' +
+      "onerror=\"this.style.display='none'\">"
+    );
+  }
+  return icon((p && p.icon) || "box", iconSize);
+}
+
+/* تصغير صورة من الجهاز وتحويلها JPEG قبل الحفظ */
+function downscaleImage(file, maxEdge, quality) {
+  return new Promise(function (resolve, reject) {
+    const reader = new FileReader();
+    reader.onerror = function () { reject(new Error("read")); };
+    reader.onload = function () {
+      const img = new Image();
+      img.onerror = function () { reject(new Error("decode")); };
+      img.onload = function () {
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        const edge = maxEdge || 900;
+        const scale = Math.min(1, edge / Math.max(w, h));
+        w = Math.max(1, Math.round(w * scale));
+        h = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL("image/jpeg", quality || 0.82);
+        resolve({ dataUrl: dataUrl, width: w, height: h, bytes: Math.round(dataUrl.length * 0.75) });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 /* ---------------- التنسيق ---------------- */
