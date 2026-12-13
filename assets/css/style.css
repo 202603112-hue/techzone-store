@@ -856,6 +856,7 @@ ul { margin: 0; padding: 0; list-style: none; }
   position: fixed;
   inset-block-end: 22px;
   inset-inline-start: 22px;
+  z-index: 210;
   z-index: 200;
   display: flex;
   flex-direction: column;
@@ -1301,6 +1302,12 @@ table.data tbody tr:last-child td { border-bottom: 0; }
   background: #fff;
   box-shadow: 0 0 0 4px #f3efff;
 }
+.lock__card input[type="email"] {
+  letter-spacing: 0;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+}
 .lock__card .btn { margin-top: 12px; }
 .lock__error { color: var(--bad); font-size: 12.6px; min-height: 20px; margin-top: 8px; }
 .lock__back { display: inline-block; margin-top: 4px; font-size: 12.8px; color: var(--muted); }
@@ -1316,6 +1323,95 @@ button.sidebar__store { width: 100%; text-align: start; cursor: pointer; font-fa
   50% { transform: translateX(-4px); }
 }
 .lock__card.is-shake { animation: lockShake 0.4s ease; }
+
+/* ============================================================
+   الباك إند: حالات الاتصال والتنبيهات
+   ============================================================ */
+.checkout-error {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  background: #fdeaea;
+  border: 1px solid #f3c9c9;
+  color: #b91c1c;
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 14px;
+  line-height: 1.6;
+}
+
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12.4px;
+  font-weight: 700;
+  background: #eef2f7;
+  color: #52617a;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  user-select: none;
+}
+.live-pill i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  display: inline-block;
+}
+.live-pill.is-live { background: #e5f7ec; color: #15803d; border-color: #c6ecd5; }
+.live-pill.is-live i { animation: pulseDot 2s infinite; }
+.live-pill.is-offline { background: #fdeaea; color: #b91c1c; border-color: #f3c9c9; }
+.live-pill.is-connecting { background: #fff4e0; color: #b45309; border-color: #f6dfae; }
+@keyframes pulseDot {
+  0% { box-shadow: 0 0 0 0 rgba(21, 128, 61, 0.45); }
+  70% { box-shadow: 0 0 0 6px rgba(21, 128, 61, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(21, 128, 61, 0); }
+}
+
+.icon-btn--sm { width: 38px; height: 38px; border-radius: 11px; }
+.icon-btn.is-muted { color: #b91c1c; background: #fdeaea; border-color: #f3c9c9; }
+
+/* في اللوحة التنبيهات بتظهر على الشمال عشان متغطيش القائمة الجانبية */
+body.dash-body .toasts {
+  inset-inline-start: auto;
+  inset-inline-end: 22px;
+}
+
+.toast--order {
+  background: #0b1220;
+  cursor: pointer;
+  align-items: flex-start;
+  padding: 12px 14px;
+  pointer-events: auto;
+}
+.toast--order b { display: block; font-size: 13.2px; }
+.toast--order small { display: block; font-size: 11.8px; color: #c3ccd9; font-weight: 600; margin-top: 2px; }
+.toast__ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: rgba(124, 58, 237, 0.28);
+  color: #c4b5fd;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.sidebar__user {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.6px;
+  color: #8b9bb3;
+  padding: 0 8px 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
 /* ============================================================
    استجابة الشاشات الصغيرة
