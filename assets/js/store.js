@@ -615,8 +615,9 @@ function showSuccess(order) {
     '<p style="font-size:12.5px;color:var(--muted)">طريقة الدفع: ' +
       escapeHtml(PAYMENTS[order.payment] || "") + "</p>" +
     '<div class="success__actions">' +
-      '<a class="btn btn--primary" href="dashboard.html">' + icon("chart", 17) + " شوف الطلب في لوحة التحكم</a>" +
-      '<button class="btn btn--ghost" data-close="success-modal">رجوع للمتجر</button>' +
+      '<button class="btn btn--primary" data-close="success-modal" data-continue-shopping>' +
+        icon("cart", 17) + " كمّل التسوق</button>" +
+      '<button class="btn btn--ghost" data-close="success-modal">إغلاق</button>' +
     "</div>";
   openModal("success-modal");
 }
@@ -654,7 +655,14 @@ function wireEvents() {
     }
 
     const closer = e.target.closest("[data-close]");
-    if (closer) { closeModal(closer.getAttribute("data-close")); return; }
+    if (closer) {
+      closeModal(closer.getAttribute("data-close"));
+      if (closer.hasAttribute("data-continue-shopping")) {
+        const target = document.getElementById("products");
+        if (target) target.scrollIntoView({ behavior: "smooth" });
+      }
+      return;
+    }
 
     if (e.target.closest("[data-close-cart]")) {
       closeCart();
