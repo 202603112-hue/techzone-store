@@ -15,6 +15,18 @@ const VIEW_TITLES = {
   settings: ["إعدادات المتجر", "بيانات المتجر، الشحن، والنسخ الاحتياطي"],
 };
 
+/* ---------------- قفل اللوحة ---------------- */
+const UNLOCK_KEY = "tz.unlocked";
+function isUnlocked() {
+  try { return sessionStorage.getItem(UNLOCK_KEY) === "1"; } catch (e) { return false; }
+}
+function setUnlocked(on) {
+  try {
+    if (on) sessionStorage.setItem(UNLOCK_KEY, "1");
+    else sessionStorage.removeItem(UNLOCK_KEY);
+  } catch (e) {}
+}
+
 /* ---------------- أدوات ---------------- */
 function openModal(id) {
   const m = document.getElementById(id);
@@ -289,8 +301,8 @@ function openOrder(id) {
               const c = p.colors || ["#7c3aed", "#0e7490"];
               return (
                 '<div class="od-item">' +
-                  '<div class="od-item__img" style="background:linear-gradient(135deg,' + c[0] + "," + c[1] + ')">' +
-                    icon(p.icon || "box", 20) + "</div>" +
+                  '<div class="od-item__img" style="background:' + gradientOf(p) + '">' +
+                    mediaInner(p, 20) + "</div>" +
                   "<div>" + escapeHtml(item.name) + '<div class="cell-sub"><bdi dir="ltr">' +
                     item.qty + " × " + moneyPlain(item.price) + "</bdi> " + DB.settings().currency + "</div></div>" +
                   "<strong>" + money(item.qty * item.price) + "</strong>" +
@@ -361,8 +373,8 @@ function renderProductsTable() {
       return (
         '<tr>' +
           '<td><div style="display:flex;align-items:center;gap:10px">' +
-            '<span style="width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,' + c[0] + "," + c[1] + ')">' +
-              icon(p.icon || "box", 18) + "</span>" +
+            '<span class="thumb" style="width:38px;height:38px;border-radius:10px;display:grid;place-items:center;color:#fff;background:' + gradientOf(p) + '">' +
+              mediaInner(p, 18) + "</span>" +
             "<div><span class=\"cell-strong\">" + escapeHtml(p.name) + "</span>" +
               '<div class="cell-sub">' + escapeHtml((p.desc || "").slice(0, 42)) + "...</div></div>" +
           "</div></td>" +
@@ -393,7 +405,9 @@ function openProductForm(productId) {
   const data = p || {
     name: "", category: "audio", price: "", oldPrice: "", stock: 10,
     icon: "box", desc: "", features: [], colors: ["#7c3aed", "#0e7490"], rating: 4.5, sold: 0,
+    image: "",
   };
+  let pendingImage = data.image || "";
 
   document.getElementById("product-form-content").innerHTML =
     '<div style="padding:28px 28px 26px">' +
@@ -418,6 +432,28 @@ function openProductForm(productId) {
           '<div class="field"><label>عدد المبيعات</label><input name="sold" type="number" min="0" step="1" value="' + (data.sold || 0) + '"></div>' +
           '<div class="field"><label>لون الخلفية 1</label><input name="colorA" type="color" value="' + (data.colors ? data.colors[0] : "#7c3aed") + '" style="height:44px;padding:4px"></div>' +
           '<div class="field"><label>لون الخلفية 2</label><input name="colorB" type="color" value="' + (data.colors ? data.colors[1] : "#0e7490") + '" style="height:44px;padding:4px"></div>' +
+          '<div class="field field--full">' +
+            "<label>صورة المنتج (اختياري)</label>" +
+            '<div class="img-pick">' +
+              '<div class="img-pick__preview" id="img-preview" style="background:' + gradientOf(data) + '">' +
+                mediaInner(Object.assign({}, data, { image: pendingImage }), 40) +
+              "</div>" +
+              '<div class="img-pick__side">' +
+                '<div class="img-pick__row">' +
+                  '<label class="btn btn--ghost btn--sm" for="img-file">' + icon("plus", 15) + " اختيار صورة من الجهاز</label>" +
+                  '<input type="file" id="img-file" accept="image/*" hidden>' +
+                  '<button type="button" class="btn btn--ghost btn--sm" id="img-remove">حذف الصورة</button>' +
+                "</div>" +
+                '<div class="img-pick__row">' +
+                  '<input id="img-url" type="text" placeholder="أو الصق لينك صورة https://...">' +
+                  '<button type="button" class="btn btn--soft btn--sm" id="img-url-apply">استخدام</button>' +
+                "</div>" +
+                '<p class="img-pick__hint" id="img-hint">' + (pendingImage
+                  ? "في صورة متسجلة للمنتج ده."
+                  : "لو مفيش صورة، المنتج بيظهر بالأيقونة واللون زي دلوقتي.") + "</p>" +
+              "</div>" +
+            "</div>" +
+          "</div>" +
           '<div class="field field--full"><label>الوصف</label><textarea name="desc">' + escapeHtml(data.desc || "") + "</textarea></div>" +
           '<div class="field field--full"><label>المميزات (كل ميزة في سطر)</label><textarea name="features">' + escapeHtml((data.features || []).join("\n")) + "</textarea></div>" +
         "</div>" +
@@ -429,6 +465,58 @@ function openProductForm(productId) {
     "</div>";
 
   const form = document.getElementById("product-form");
+
+  /* ---- اختيار صورة المنتج ---- */
+  const previewEl = document.getElementById("img-preview");
+  const hintEl = document.getElementById("img-hint");
+  const urlInput = document.getElementById("img-url");
+
+  function refreshPreview() {
+    previewEl.innerHTML = mediaInner(Object.assign({}, data, { image: pendingImage }), 40);
+  }
+
+  document.getElementById("img-file").addEventListener("change", function () {
+    const file = this.files && this.files[0];
+    if (!file) return;
+    if (file.type.indexOf("image/") !== 0) {
+      toast("الملف لازم يكون صورة (JPG أو PNG)", "bad");
+      return;
+    }
+    hintEl.textContent = "بيتم تجهيز الصورة...";
+    downscaleImage(file, 900, 0.82)
+      .then(function (out) {
+        pendingImage = out.dataUrl;
+        refreshPreview();
+        hintEl.textContent =
+          "تم تجهيز الصورة: " + out.width + "×" + out.height +
+          " — حوالي " + Math.max(1, Math.round(out.bytes / 1024)) + " كيلوبايت";
+        urlInput.value = "";
+      })
+      .catch(function () {
+        hintEl.textContent = "مش قادر أقرأ الصورة دي — جرّب صورة تانية.";
+        toast("مش قادر أقرأ الصورة دي", "bad");
+      });
+  });
+
+  document.getElementById("img-url-apply").addEventListener("click", function () {
+    const v = urlInput.value.trim();
+    if (!v) {
+      toast("الصق لينك الصورة الأول", "bad");
+      return;
+    }
+    pendingImage = v;
+    refreshPreview();
+    hintEl.textContent = "بيستخدم صورة من لينك خارجي — لازم اللينك يفضل شغال عشان الصورة تظهر.";
+  });
+
+  document.getElementById("img-remove").addEventListener("click", function () {
+    pendingImage = "";
+    urlInput.value = "";
+    document.getElementById("img-file").value = "";
+    refreshPreview();
+    hintEl.textContent = "اتشالت الصورة — المنتج هيرجع للأيقونة واللون.";
+  });
+
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const list = DB.products();
@@ -443,6 +531,7 @@ function openProductForm(productId) {
       desc: form.desc.value.trim(),
       features: form.features.value.split("\n").map((s) => s.trim()).filter(Boolean),
       colors: [form.colorA.value, form.colorB.value],
+      image: pendingImage,
     };
     if (!values.name || values.price <= 0) {
       toast("اكتب اسم المنتج وسعر أكبر من صفر", "bad");
@@ -458,7 +547,14 @@ function openProductForm(productId) {
       list.push(values);
       toast("تمت إضافة المنتج للمتجر");
     }
-    DB.saveProducts(list);
+    const saved = DB.saveProducts(list);
+    if (!saved.ok) {
+      toast(
+        "مساحة التخزين في المتصفح امتلت — الصورة كبيرة. جرّب صورة أصغر أو احذف صورة منتج تاني.",
+        "bad"
+      );
+      return;
+    }
     renderProductsTable();
     closeModal("product-form-modal");
   });
@@ -479,9 +575,89 @@ function deleteProduct(productId) {
 function fillSettings() {
   const s = DB.settings();
   const form = document.getElementById("settings-form");
-  ["storeName", "tagline", "currency", "phone", "email", "hours", "shipping", "freeShippingOver", "address"].forEach((k) => {
+  ["storeName", "tagline", "currency", "phone", "email", "hours", "shipping", "freeShippingOver", "address", "adminCode"].forEach((k) => {
     if (form[k]) form[k].value = s[k] == null ? "" : s[k];
   });
+}
+
+/* ---------------- تحقق من بيانات الإعدادات ---------------- */
+function settingsFieldError(name, on) {
+  const box = document.querySelector('#settings-form [data-field="' + name + '"]');
+  if (box) box.classList.toggle("has-error", !!on);
+}
+function validStorePhone(raw) {
+  let v = String(raw || "").replace(/[\s\-()]/g, "");
+  if (v.startsWith("+20")) v = "0" + v.slice(3);
+  else if (v.startsWith("0020")) v = "0" + v.slice(4);
+  return /^[0-9]{8,15}$/.test(v) ? v : null;
+}
+function validEmail(raw) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(raw || "").trim());
+}
+
+/* ---------------- نسخة احتياطية JSON ---------------- */
+function exportBackup() {
+  const payload = {
+    app: "techzone-store",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    settings: DB.settings(),
+    products: DB.products(),
+    orders: DB.orders(),
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const d = new Date();
+  a.href = url;
+  a.download =
+    "techzone-backup-" + d.getFullYear() + "-" +
+    String(d.getMonth() + 1).padStart(2, "0") + "-" +
+    String(d.getDate()).padStart(2, "0") + ".json";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  toast("تم تنزيل نسخة JSON فيها " + payload.products.length + " منتج و" + payload.orders.length + " طلب");
+}
+
+function importBackup(file) {
+  const reader = new FileReader();
+  reader.onerror = function () { toast("مش قادر أقرأ الملف ده", "bad"); };
+  reader.onload = function () {
+    let data;
+    try {
+      data = JSON.parse(reader.result);
+    } catch (e) {
+      toast("الملف مش JSON صالح", "bad");
+      return;
+    }
+    const hasProducts = data && Array.isArray(data.products);
+    const hasSettings = data && data.settings && typeof data.settings === "object";
+    if (!hasProducts && !hasSettings) {
+      toast("الملف ده مش نسخة احتياطية من المتجر", "bad");
+      return;
+    }
+    if (!confirm("الاسترجاع هيستبدل المنتجات والإعدادات الحالية باللي في الملف. متأكد؟")) return;
+
+    if (hasSettings) DB.saveSettings(data.settings);
+    if (hasProducts) {
+      const res = DB.saveProducts(data.products);
+      if (!res.ok) {
+        toast("مساحة التخزين مش كفاية للنسخة دي — جرّب نسخة فيها صور أقل", "bad");
+        return;
+      }
+    }
+    if (Array.isArray(data.orders)) DB.saveOrders(data.orders);
+
+    bindStore();
+    renderOverview();
+    renderOrders();
+    renderProductsTable();
+    fillSettings();
+    toast("تم الاسترجاع: " + (hasProducts ? data.products.length + " منتج" : "الإعدادات"));
+  };
+  reader.readAsText(file);
 }
 
 /* ---------------- تصدير CSV ---------------- */
@@ -576,10 +752,41 @@ function wireDashboard() {
 
   document.getElementById("add-product-btn").addEventListener("click", () => openProductForm(null));
   document.getElementById("export-btn").addEventListener("click", exportCsv);
+  document.getElementById("backup-btn").addEventListener("click", exportBackup);
+  document.getElementById("backup-json-btn").addEventListener("click", exportBackup);
+  document.getElementById("restore-file").addEventListener("change", function () {
+    const file = this.files && this.files[0];
+    if (file) importBackup(file);
+    this.value = "";
+  });
+  document.getElementById("lock-btn").addEventListener("click", function () {
+    setUnlocked(false);
+    location.reload();
+  });
 
   document.getElementById("settings-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const form = e.target;
+
+    const phone = validStorePhone(form.phone.value);
+    const email = validEmail(form.email.value);
+    const adminCode = form.adminCode.value.trim();
+    let ok = true;
+
+    settingsFieldError("phone", !phone);
+    if (!phone) ok = false;
+    settingsFieldError("email", !email);
+    if (!email) ok = false;
+    settingsFieldError("adminCode", adminCode.length < 4);
+    if (adminCode.length < 4) ok = false;
+
+    if (!ok) {
+      const firstBad = form.querySelector(".field.has-error input");
+      if (firstBad) firstBad.focus();
+      toast("راجع الحقول المعلّمة بالأحمر قبل الحفظ", "bad");
+      return;
+    }
+
     DB.saveSettings({
       storeName: form.storeName.value.trim() || STORE_DATA.settings.storeName,
       tagline: form.tagline.value.trim(),
@@ -590,6 +797,7 @@ function wireDashboard() {
       shipping: Number(form.shipping.value) || 0,
       freeShippingOver: Number(form.freeShippingOver.value) || 0,
       address: form.address.value.trim(),
+      adminCode: adminCode,
     });
     bindStore();
     toast("تم حفظ إعدادات المتجر");
@@ -616,10 +824,51 @@ document.addEventListener("DOMContentLoaded", () => {
   DB.products();
   DB.orders();
   bindStore();
-  renderOverview();
-  renderOrders();
-  renderProductsTable();
-  fillSettings();
-  wireDashboard();
-  setView("overview");
+
+  const lockEl = document.getElementById("lock-screen");
+  const app = document.getElementById("dash-app");
+  const codeInput = document.getElementById("lock-code");
+  const errEl = document.getElementById("lock-error");
+  let started = false;
+
+  function openDashboard() {
+    if (started) return;
+    started = true;
+    lockEl.style.display = "none";
+    app.hidden = false;
+    renderOverview();
+    renderOrders();
+    renderProductsTable();
+    fillSettings();
+    wireDashboard();
+    setView("overview");
+  }
+
+  if (isUnlocked()) {
+    openDashboard();
+    return;
+  }
+
+  app.hidden = true;
+  lockEl.style.display = "grid";
+  setTimeout(function () { codeInput.focus(); }, 50);
+
+  document.getElementById("lock-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    const entered = codeInput.value.trim();
+    const real = String(DB.settings().adminCode || "1234");
+    if (entered === real) {
+      setUnlocked(true);
+      errEl.textContent = "";
+      openDashboard();
+    } else {
+      errEl.textContent = "الكود غلط — جرّب تاني";
+      codeInput.value = "";
+      codeInput.focus();
+      const card = document.querySelector(".lock__card");
+      card.classList.remove("is-shake");
+      void card.offsetWidth;
+      card.classList.add("is-shake");
+    }
+  });
 });
